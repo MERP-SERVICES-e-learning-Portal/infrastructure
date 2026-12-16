@@ -1,0 +1,4 @@
+aws_region          = "us-east-1"
+web_image_tag       = "v1.0.0"
+acm_certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/replace-me"
+alert_email         = "oncall@merp-services.example.com"

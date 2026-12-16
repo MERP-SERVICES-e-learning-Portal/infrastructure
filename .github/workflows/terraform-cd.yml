@@ -1,0 +1,45 @@
+name: Terraform CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'terraform/**'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment to apply'
+        required: true
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy-dev:
+    if: github.event_name == 'push' || github.event.inputs.environment == 'dev'
+    uses: ./.github/workflows/_terraform-apply.yml
+    with:
+      environment: dev
+    secrets: inherit
+
+  deploy-staging:
+    needs: deploy-dev
+    if: always() && (github.event_name == 'push' || github.event.inputs.environment == 'staging') && (needs.deploy-dev.result == 'success' || needs.deploy-dev.result == 'skipped')
+    uses: ./.github/workflows/_terraform-apply.yml
+    with:
+      environment: staging
+    secrets: inherit
+
+  deploy-prod:
+    needs: deploy-staging
+    if: github.event.inputs.environment == 'prod'
+    uses: ./.github/workflows/_terraform-apply.yml
+    with:
+      environment: prod
+    secrets: inherit
