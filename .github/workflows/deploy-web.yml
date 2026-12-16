@@ -7,78 +7,26 @@ on:
         description: 'Target environment'
         required: true
         type: choice
-        options:
-          - dev
-          - staging
-          - prod
+        options: [dev, staging, prod]
       web_ref:
         description: 'Git ref/branch/tag of MERP Web to deploy'
         required: false
         default: 'main'
+  repository_dispatch:
+    types: [deploy-web]
 
 permissions:
   id-token: write
   contents: read
   security-events: write
 
-env:
-  AWS_REGION: 'us-east-1'
-
 jobs:
-  build-and-deploy:
-    runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}
-    steps:
-      - name: Checkout infrastructure
-        uses: actions/checkout@v4
-        with:
-          path: infra
-
-      - name: Checkout MERP Web
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ vars.MERP_WEB_REPO || 'MERP-SERVICES-e-learning-Portal/merp-web' }}
-          ref: ${{ inputs.web_ref }}
-          token: ${{ secrets.GH_REPO_READ_TOKEN || github.token }}
-          path: web
-
-      - name: Configure AWS Credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
-
-      - name: Login to Amazon ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
-
-      - name: Build & Push Docker Image
-        id: build-image
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: merp-${{ inputs.environment }}/merp-web
-          IMAGE_TAG: sha-${{ github.sha }}
-        run: |
-          cp infra/docker/merp-web.Dockerfile web/Dockerfile
-          cp infra/docker/.dockerignore web/.dockerignore
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG web/
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
-
-      - name: Trivy Image Vulnerability Scan
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          image-ref: ${{ steps.build-image.outputs.image }}
-          format: 'table'
-          exit-code: '0'
-          severity: 'CRITICAL,HIGH'
-
-      - name: Update ECS Service
-        run: |
-          aws ecs update-service \
-            --cluster merp-${{ inputs.environment }}-cluster \
-            --service merp-${{ inputs.environment }}-merp-web \
-            --force-new-deployment
-          aws ecs wait services-stable \
-            --cluster merp-${{ inputs.environment }}-cluster \
-            --services merp-${{ inputs.environment }}-merp-web
+  deploy:
+    uses: ./.github/workflows/_deploy-ecs-service.yml
+    with:
+      environment: ${{ github.event.inputs.environment || github.event.client_payload.environment || 'dev' }}
+      service_name: merp-web
+      repository: MERP-SERVICES-e-learning-Portal/merp-web
+      git_ref: ${{ github.event.inputs.web_ref || github.event.client_payload.ref || 'main' }}
+      dockerfile: merp-web.Dockerfile
+    secrets: inherit

@@ -117,6 +117,21 @@ variable "api_memory" {
   default = 512
 }
 
+variable "api_desired_count" {
+  type    = number
+  default = 1
+}
+
+variable "api_min_capacity" {
+  type    = number
+  default = 1
+}
+
+variable "api_max_capacity" {
+  type    = number
+  default = 4
+}
+
 variable "web_cpu" {
   type    = number
   default = 256

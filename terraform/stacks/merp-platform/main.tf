@@ -120,9 +120,9 @@ module "merp_api" {
   container_port                 = 4000
   cpu                            = var.api_cpu
   memory                         = var.api_memory
-  desired_count                  = var.web_desired_count
-  min_capacity                   = var.web_min_capacity
-  max_capacity                   = var.web_max_capacity
+  desired_count                  = var.api_desired_count
+  min_capacity                   = var.api_min_capacity
+  max_capacity                   = var.api_max_capacity
   health_check_path              = "/api/v1/health"
   s3_bucket_arns                 = [module.cdn_storage.media_bucket_arn]
   log_retention_days             = var.log_retention_days

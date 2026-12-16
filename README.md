@@ -1,36 +1,23 @@
-# MERP Services — Cloud & DevOps Infrastructure
+# MERP Services Infrastructure
 
-Production-grade AWS infrastructure, Terraform modules, containerization, and GitHub Actions CI/CD pipelines for the **MERP Services e-Learning Portal** and **MERP Web**.
+AWS cloud infrastructure, containerization, and CI/CD pipelines for **MERP Services** (`merp-web` & `backend`).
 
-## Architecture Overview
+## Structure
 
-- **Compute:** Amazon ECS Fargate (serverless containers) behind an Application Load Balancer
-- **CDN & Media Storage:** Amazon CloudFront + S3 (with Origin Access Control) + AWS WAFv2
-- **Data Layer:** Amazon RDS PostgreSQL (Multi-AZ in `prod`) + ElastiCache Redis (encrypted in-transit & at-rest)
-- **Networking:** Multi-AZ VPC with Public, Private App, and Private Data subnets + VPC Flow Logs
-- **Security:** AWS Secrets Manager for DB/Redis credentials, keyless GitHub OIDC deployment roles
-- **Observability:** CloudWatch Container Insights, ALB 5xx & p95 latency alarms, SNS alerts
-
-## Repository Layout
-
-- `terraform/bootstrap/` — S3 remote state bucket, DynamoDB lock table, and GitHub OIDC IAM role
-- `terraform/modules/` — Reusable modules (`networking`, `security`, `ecr`, `ecs-cluster`, `ecs-service`, `rds`, `redis`, `cdn-storage`, `observability`)
+- `terraform/bootstrap/` — S3 remote state, DynamoDB locking, and GitHub OIDC IAM role
+- `terraform/modules/` — `networking`, `security`, `ecr`, `ecs-cluster`, `ecs-service`, `rds`, `redis`, `cdn-storage`, `observability`
 - `terraform/stacks/merp-platform/` — Shared platform composition stack
-- `terraform/environments/{dev,staging,prod}/` — Environment-specific sizing and isolation
-- `docker/` — Production multi-stage `merp-web.Dockerfile` (Next.js standalone)
-- `.github/workflows/` — `terraform-ci.yml`, `terraform-cd.yml`, `deploy-web.yml`, `deploy-api.yml`, `pr-preview.yml`
-- `scripts/` — `bootstrap.sh` and `smoke-test.sh`
+- `terraform/environments/{dev,staging,prod}/` — Environment configurations
+- `docker/` — Production Dockerfiles (`merp-web.Dockerfile`, `merp-api.Dockerfile`)
+- `.github/workflows/` — Terraform CI/CD, ECS deploy pipelines, and PR previews
+- `scripts/` — `bootstrap.sh`, `setup-github.sh`, `smoke-test.sh`
 
-## Quick Start
+## Usage
 
-1. **Bootstrap AWS Remote State & OIDC (one-time):**
-   ```bash
-   chmod +x scripts/*.sh
-   ./scripts/bootstrap.sh <AWS_ACCOUNT_ID>
-   ```
-2. **Configure GitHub Actions Secrets & Variables:**
-   - Secret: `AWS_DEPLOY_ROLE_ARN`
-   - Variables: `TF_STATE_BUCKET`, `TF_LOCK_TABLE`, `MERP_WEB_REPO`
-3. **Requirements for `MERP Web`:**
-   - Enable `output: "standalone"` in `next.config.*`
-   - Expose a `/api/health` route returning HTTP 200
+```bash
+make bootstrap                 # One-time AWS state & OIDC setup
+./scripts/setup-github.sh      # Configure GitHub environments, secrets & vars
+make plan ENV=dev              # Plan infrastructure changes
+make apply ENV=dev             # Apply infrastructure changes
+make fmt && make validate      # Format & validate Terraform
+```
