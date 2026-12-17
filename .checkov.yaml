@@ -3,11 +3,3 @@ framework:
 
 quiet: true
 compact: true
-
-skip-check:
-  # Cross-region S3 replication and S3 access logging are optional for cost-optimized dev/staging
-  - CKV_AWS_144
-  - CKV_AWS_18
-  # CloudFront WAF and geo-restriction are configured per-environment
-  - CKV_AWS_68
-  - CKV_AWS_374

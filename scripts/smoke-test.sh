@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-TARGET_URL="${1:?Usage: $0 <https://your-cloudfront-or-alb-url>}"
+TARGET_URL="${1:?Usage: $0 <https://app.merp-services.com>}"
 HEALTH_URL="${TARGET_URL%/}/api/health"
 
 echo "Running smoke test against ${HEALTH_URL}..."

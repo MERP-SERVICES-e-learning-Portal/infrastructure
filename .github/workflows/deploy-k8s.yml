@@ -101,7 +101,19 @@ jobs:
           echo "$KUBECONFIG_B64" | base64 -d > ~/.kube/config
           chmod 600 ~/.kube/config
 
-          kubectl apply -k "infra/k8s/overlays/${ENV}"
+          # Preserve currently running image tags for services not being deployed in this run
+          pushd "infra/k8s/overlays/${ENV}" >/dev/null
+          for svc in merp-web merp-api merp-worker; do
+            if [[ "$svc" == "${{ steps.target.outputs.service }}" ]]; then
+              kustomize edit set image "ghcr.io/merp-services-e-learning-portal/${svc}=${{ steps.build.outputs.image }}"
+            else
+              CURRENT_IMG=$(kubectl -n merp-platform get deployment "$svc" -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || echo "")
+              if [[ -n "$CURRENT_IMG" ]]; then
+                kustomize edit set image "ghcr.io/merp-services-e-learning-portal/${svc}=${CURRENT_IMG}"
+              fi
+            fi
+          done
+          popd >/dev/null
 
           if [[ "${{ steps.target.outputs.service }}" == "merp-api" ]]; then
             kubectl -n merp-platform delete job merp-db-migrate --ignore-not-found
@@ -110,6 +122,5 @@ jobs:
             kubectl -n merp-platform wait --for=condition=complete job/merp-db-migrate --timeout=180s
           fi
 
-          kubectl -n merp-platform set image "deployment/${{ steps.target.outputs.service }}" \
-            "${{ steps.target.outputs.service }}=${{ steps.build.outputs.image }}"
+          kubectl apply -k "infra/k8s/overlays/${ENV}"
           kubectl -n merp-platform rollout status "deployment/${{ steps.target.outputs.service }}" --timeout=180s

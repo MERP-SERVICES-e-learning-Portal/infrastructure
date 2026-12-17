@@ -16,9 +16,9 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN \
-  if [ -f pnpm-lock.yaml ]; then corepack enable pnpm && pnpm run build; \
+  if [ -f pnpm-lock.yaml ]; then corepack enable pnpm && pnpm run build && pnpm prune --prod; \
   elif [ -f yarn.lock ]; then yarn build; \
-  else npm run build; fi
+  else npm run build && npm prune --omit=dev; fi
 
 FROM base AS runner
 WORKDIR /app
@@ -27,7 +27,7 @@ ENV NODE_ENV=production
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 merpworker
 
-COPY --from=deps /app/node_modules ./node_modules
+COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder --chown=merpworker:nodejs /app/dist ./dist
 COPY --from=builder --chown=merpworker:nodejs /app/package.json ./package.json
 
