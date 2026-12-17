@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: merp-platform
+
+resources:
+  - namespace.yaml
+  - config.yaml
+  - resource-quota.yaml
+  - network-policies.yaml
+  - merp-web.yaml
+  - merp-api.yaml
+  - merp-worker.yaml
+  - backup-cronjob.yaml
+  - ingress.yaml

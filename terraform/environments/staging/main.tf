@@ -4,34 +4,25 @@ terraform {
   backend "s3" {}
 
   required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 5.0"
-    }
-    random = {
-      source  = "hashicorp/random"
-      version = "~> 3.6"
+    cloudflare = {
+      source  = "cloudflare/cloudflare"
+      version = "~> 4.40"
     }
   }
 }
 
-provider "aws" {
-  region = var.aws_region
+provider "cloudflare" {}
+
+variable "cloudflare_account_id" {
+  type = string
 }
 
-variable "aws_region" {
-  type    = string
-  default = "us-east-1"
+variable "cloudflare_zone_id" {
+  type = string
 }
 
-variable "web_image_tag" {
-  type    = string
-  default = ""
-}
-
-variable "acm_certificate_arn" {
-  type    = string
-  default = null
+variable "origin_ips" {
+  type = list(string)
 }
 
 variable "alert_email" {
@@ -39,54 +30,29 @@ variable "alert_email" {
   default = null
 }
 
-module "platform" {
-  source = "../../stacks/merp-platform"
+module "r2" {
+  source = "../../modules/cloudflare-r2"
 
-  environment                = "staging"
-  aws_region                 = var.aws_region
-  vpc_cidr                   = "10.20.0.0/16"
-  az_count                   = 2
-  single_nat_gateway         = true
-  enable_waf                 = true
-  enable_deletion_protection = false
-  acm_certificate_arn        = var.acm_certificate_arn
-
-  fargate_base_count  = 1
-  fargate_weight      = 1
-  fargate_spot_weight = 1
-
-  rds_instance_class        = "db.t4g.small"
-  rds_allocated_storage     = 30
-  rds_max_allocated_storage = 100
-  rds_multi_az              = false
-  rds_backup_retention_days = 7
-
-  redis_node_type    = "cache.t4g.small"
-  redis_num_clusters = 1
-
-  web_image_tag     = var.web_image_tag
-  web_cpu           = 512
-  web_memory        = 1024
-  web_desired_count = 1
-  web_min_capacity  = 1
-  web_max_capacity  = 4
-
-  log_retention_days = 14
-  alert_email        = var.alert_email
+  account_id  = var.cloudflare_account_id
+  name_prefix = "merp-staging"
 }
 
-output "cloudfront_url" {
-  value = module.platform.cloudfront_url
+module "edge" {
+  source = "../../modules/cloudflare-edge"
+
+  account_id   = var.cloudflare_account_id
+  zone_id      = var.cloudflare_zone_id
+  name_prefix  = "merp-staging"
+  web_hostname = "staging.merp-services.com"
+  api_hostname = "staging-api.merp-services.com"
+  origin_ips   = var.origin_ips
+  alert_email  = var.alert_email
 }
 
-output "ecr_repositories" {
-  value = module.platform.ecr_repositories
+output "r2_media_bucket" {
+  value = module.r2.media_bucket_name
 }
 
-output "ecs_cluster_name" {
-  value = module.platform.ecs_cluster_name
-}
-
-output "merp_web_service_name" {
-  value = module.platform.merp_web_service_name
+output "r2_endpoint" {
+  value = module.r2.r2_s3_endpoint
 }

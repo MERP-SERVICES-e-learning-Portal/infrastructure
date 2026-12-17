@@ -1,0 +1,39 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+patches:
+  - target:
+      kind: Ingress
+      name: merp-ingress
+    patch: |-
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: staging.merp-services.com
+      - op: replace
+        path: /spec/tls/0/hosts/1
+        value: staging-api.merp-services.com
+      - op: replace
+        path: /spec/rules/0/host
+        value: staging.merp-services.com
+      - op: replace
+        path: /spec/rules/1/host
+        value: staging-api.merp-services.com
+  - target:
+      kind: ConfigMap
+      name: merp-config
+    patch: |-
+      - op: replace
+        path: /data/MEDIA_BUCKET_NAME
+        value: merp-staging-media
+      - op: replace
+        path: /data/BACKUPS_BUCKET_NAME
+        value: merp-staging-backups
+      - op: replace
+        path: /data/CDN_URL
+        value: https://staging-cdn.merp-services.com
+      - op: replace
+        path: /data/NEXT_PUBLIC_CDN_URL
+        value: https://staging-cdn.merp-services.com

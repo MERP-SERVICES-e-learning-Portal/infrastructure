@@ -1,48 +1,38 @@
-ENV ?= dev
-AWS_REGION ?= us-east-1
+ENV ?= staging
 
-.PHONY: help fmt validate lint init plan apply bootstrap smoke-test
+.PHONY: help fmt validate k8s-render cluster-provision dev-up dev-down smoke-test
 
 help:
-	@echo "MERP Infrastructure Makefile"
-	@echo "  make fmt                  Format all Terraform files"
-	@echo "  make validate             Validate all Terraform environments"
-	@echo "  make lint                 Run tflint across terraform/"
-	@echo "  make bootstrap            Run one-time AWS state & OIDC bootstrap"
-	@echo "  make plan ENV=dev         Run terraform plan for ENV (dev|staging|prod)"
-	@echo "  make apply ENV=dev        Run terraform apply for ENV (dev|staging|prod)"
-	@echo "  make smoke-test URL=...   Verify /api/health endpoint"
+	@echo "MERP Hybrid Infrastructure Makefile (Cloudflare + Contabo k3s)"
+	@echo "  make dev-up                       Start local Postgres, Redis, MinIO & Mailpit"
+	@echo "  make dev-down                     Stop local developer backing services"
+	@echo "  make fmt                          Format Terraform files"
+	@echo "  make validate                     Validate Terraform environments"
+	@echo "  make cluster-provision            Provision & harden Contabo k3s cluster via Ansible"
+	@echo "  make k8s-render ENV=prod          Render Kustomize manifests for ENV (staging|prod)"
+	@echo "  make smoke-test URL=...           Verify /api/health endpoint"
 
 fmt:
 	terraform fmt -recursive terraform/
 
 validate:
-	@for env in dev staging prod; do \
+	@for env in staging prod; do \
 		echo "Validating $$env..."; \
 		terraform -chdir=terraform/environments/$$env init -backend=false; \
 		terraform -chdir=terraform/environments/$$env validate; \
 	done
 
-lint:
-	tflint --init
-	tflint --recursive terraform/
+cluster-provision:
+	ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/site.yml
 
-bootstrap:
-	./scripts/bootstrap.sh
-
-init:
-	terraform -chdir=terraform/environments/$(ENV) init \
-		-backend-config="bucket=$(TF_STATE_BUCKET)" \
-		-backend-config="key=$(ENV)/terraform.tfstate" \
-		-backend-config="region=$(AWS_REGION)" \
-		-backend-config="dynamodb_table=$(TF_LOCK_TABLE)" \
-		-backend-config="encrypt=true"
-
-plan: init
-	terraform -chdir=terraform/environments/$(ENV) plan
-
-apply: init
-	terraform -chdir=terraform/environments/$(ENV) apply
+k8s-render:
+	kubectl kustomize k8s/overlays/$(ENV)
 
 smoke-test:
 	./scripts/smoke-test.sh "$(URL)"
+
+dev-up:
+	docker compose -f docker-compose.dev.yml up -d
+
+dev-down:
+	docker compose -f docker-compose.dev.yml down

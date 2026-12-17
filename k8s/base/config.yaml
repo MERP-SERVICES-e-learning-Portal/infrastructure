@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: merp-config
+  namespace: merp-platform
+data:
+  NODE_ENV: "production"
+  S3_REGION: "auto"
+  CDN_URL: "https://cdn.merp-services.com"
+  NEXT_PUBLIC_CDN_URL: "https://cdn.merp-services.com"
+  MEDIA_BUCKET_NAME: "merp-prod-media"
+  BACKUPS_BUCKET_NAME: "merp-prod-backups"
+---
+# Template only: apply real secrets via ExternalSecrets, SealedSecrets, or kubectl create secret
+apiVersion: v1
+kind: Secret
+metadata:
+  name: merp-secrets
+  namespace: merp-platform
+type: Opaque
+stringData:
+  DATABASE_URL: "postgresql://merp_app:REPLACE_ME@merp-pg-pooler-rw.merp-platform.svc.cluster.local:5432/merp"
+  DATABASE_READ_URL: "postgresql://merp_app:REPLACE_ME@merp-pg-pooler-ro.merp-platform.svc.cluster.local:5432/merp"
+  REDIS_URL: "redis://:REPLACE_ME@merp-redis-master.merp-platform.svc.cluster.local:6379"
+  S3_ENDPOINT: "https://REPLACE_ACCOUNT_ID.r2.cloudflarestorage.com"
+  AWS_ACCESS_KEY_ID: "REPLACE_R2_ACCESS_KEY"
+  AWS_SECRET_ACCESS_KEY: "REPLACE_R2_SECRET_KEY"

@@ -1,4 +1,4 @@
-name: Terraform CD
+name: Terraform CD (Cloudflare Edge & R2)
 
 on:
   push:
@@ -8,38 +8,45 @@ on:
   workflow_dispatch:
     inputs:
       environment:
-        description: 'Target environment to apply'
+        description: 'Target environment'
         required: true
         type: choice
-        options:
-          - dev
-          - staging
-          - prod
+        options: [staging, prod]
 
 permissions:
-  id-token: write
   contents: read
 
+env:
+  TF_VERSION: '1.8.5'
+
 jobs:
-  deploy-dev:
-    if: github.event_name == 'push' || github.event.inputs.environment == 'dev'
-    uses: ./.github/workflows/_terraform-apply.yml
-    with:
-      environment: dev
-    secrets: inherit
+  apply:
+    name: Terraform Apply (${{ inputs.environment || 'staging' }})
+    runs-on: ubuntu-latest
+    environment: ${{ vars.TF_ENVIRONMENT || inputs.environment || 'staging' }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      TARGET_ENV: ${{ inputs.environment || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
 
-  deploy-staging:
-    needs: deploy-dev
-    if: always() && (github.event_name == 'push' || github.event.inputs.environment == 'staging') && (needs.deploy-dev.result == 'success' || needs.deploy-dev.result == 'skipped')
-    uses: ./.github/workflows/_terraform-apply.yml
-    with:
-      environment: staging
-    secrets: inherit
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
 
-  deploy-prod:
-    needs: deploy-staging
-    if: github.event.inputs.environment == 'prod'
-    uses: ./.github/workflows/_terraform-apply.yml
-    with:
-      environment: prod
-    secrets: inherit
+      - name: Terraform Init & Apply (R2 Backend)
+        run: |
+          terraform -chdir="terraform/environments/${TARGET_ENV}" init \
+            -backend-config="bucket=${{ vars.TF_R2_STATE_BUCKET }}" \
+            -backend-config="key=${TARGET_ENV}/terraform.tfstate" \
+            -backend-config="region=auto" \
+            -backend-config="endpoint=${{ vars.TF_R2_ENDPOINT }}" \
+            -backend-config="skip_credentials_validation=true" \
+            -backend-config="skip_metadata_api_check=true" \
+            -backend-config="skip_region_validation=true" \
+            -backend-config="skip_requesting_account_id=true" \
+            -backend-config="skip_s3_checksum=true" \
+            -backend-config="use_path_style=true"
+          terraform -chdir="terraform/environments/${TARGET_ENV}" apply -auto-approve

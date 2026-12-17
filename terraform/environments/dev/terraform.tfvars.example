@@ -1,3 +1,0 @@
-aws_region    = "us-east-1"
-web_image_tag = "sha-latest"
-alert_email   = "devops@merp-services.example.com"

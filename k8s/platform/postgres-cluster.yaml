@@ -1,0 +1,62 @@
+# CloudNativePG HA PostgreSQL Cluster (1 Primary + 2 Read Replicas) + PgBouncer Poolers
+# Requires CloudNativePG operator installed in cnpg-system
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: merp-pg
+  namespace: merp-platform
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.4
+
+  bootstrap:
+    initdb:
+      database: merp
+      owner: merp_app
+
+  storage:
+    size: 100Gi
+
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+    limits:
+      cpu: "2"
+      memory: "4Gi"
+
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: merp-pg-pooler-rw
+  namespace: merp-platform
+spec:
+  cluster:
+    name: merp-pg
+  instances: 2
+  type: rw
+  pgbouncer:
+    poolMode: transaction
+    parameters:
+      max_client_conn: "1000"
+      default_pool_size: "25"
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: merp-pg-pooler-ro
+  namespace: merp-platform
+spec:
+  cluster:
+    name: merp-pg
+  instances: 2
+  type: ro
+  pgbouncer:
+    poolMode: transaction
+    parameters:
+      max_client_conn: "2000"
+      default_pool_size: "30"

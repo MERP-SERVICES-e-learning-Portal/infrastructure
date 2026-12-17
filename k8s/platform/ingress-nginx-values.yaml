@@ -1,0 +1,13 @@
+controller:
+  replicaCount: 2
+  kind: DaemonSet
+  hostNetwork: true
+  service:
+    enabled: false
+  config:
+    use-forwarded-headers: "true"
+    forwarded-for-header: "CF-Connecting-IP"
+    compute-full-forwarded-for: "true"
+    proxy-body-size: "100m"
+  metrics:
+    enabled: true

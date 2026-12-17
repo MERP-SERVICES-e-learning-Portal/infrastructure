@@ -1,0 +1,38 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: merp-db-backup-r2
+  namespace: merp-platform
+spec:
+  schedule: "0 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1001
+          containers:
+            - name: pg-backup
+              image: postgres:16-alpine
+              envFrom:
+                - configMapRef:
+                    name: merp-config
+                - secretRef:
+                    name: merp-secrets
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -euo pipefail
+                  apk add --no-cache aws-cli >/dev/null
+                  TS=$(date -u +"%Y-%m-%d_%H-%M-%S")
+                  pg_dump "$DATABASE_URL" | gzip > "/tmp/merp-${TS}.sql.gz"
+                  aws s3 cp "/tmp/merp-${TS}.sql.gz" \
+                    "s3://${BACKUPS_BUCKET_NAME}/postgres/merp-${TS}.sql.gz" \
+                    --endpoint-url "$S3_ENDPOINT"
+                  rm -f "/tmp/merp-${TS}.sql.gz"

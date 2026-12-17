@@ -1,0 +1,115 @@
+name: Deploy to Kubernetes (Contabo k3s)
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        type: choice
+        options: [staging, prod]
+      service:
+        description: 'Service to build and deploy'
+        required: true
+        type: choice
+        options: [merp-web, merp-api, merp-worker]
+      git_ref:
+        description: 'Git ref/branch/tag to deploy'
+        required: false
+        default: 'main'
+  repository_dispatch:
+    types: [deploy-k8s-web, deploy-k8s-api, deploy-k8s-worker]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-deploy:
+    name: Build, Scan & Rollout (${{ inputs.service || github.event.action }})
+    runs-on: ubuntu-latest
+    environment: ${{ vars.K8S_ENVIRONMENT || inputs.environment || 'staging' }}
+    steps:
+      - name: Resolve target service & repo
+        id: target
+        run: |
+          ACTION="${{ github.event.action }}"
+          INPUT_SVC="${{ inputs.service }}"
+          if [[ "$ACTION" == "deploy-k8s-api" || "$INPUT_SVC" == "merp-api" ]]; then
+            echo "service=merp-api" >> "$GITHUB_OUTPUT"
+            echo "repo=MERP-SERVICES-e-learning-Portal/backend" >> "$GITHUB_OUTPUT"
+            echo "dockerfile=merp-api.Dockerfile" >> "$GITHUB_OUTPUT"
+          elif [[ "$ACTION" == "deploy-k8s-worker" || "$INPUT_SVC" == "merp-worker" ]]; then
+            echo "service=merp-worker" >> "$GITHUB_OUTPUT"
+            echo "repo=MERP-SERVICES-e-learning-Portal/backend" >> "$GITHUB_OUTPUT"
+            echo "dockerfile=merp-worker.Dockerfile" >> "$GITHUB_OUTPUT"
+          else
+            echo "service=merp-web" >> "$GITHUB_OUTPUT"
+            echo "repo=MERP-SERVICES-e-learning-Portal/merp-web" >> "$GITHUB_OUTPUT"
+            echo "dockerfile=merp-web.Dockerfile" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout infrastructure
+        uses: actions/checkout@v4
+        with:
+          path: infra
+
+      - name: Checkout application
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.target.outputs.repo }}
+          ref: ${{ inputs.git_ref || github.event.client_payload.ref || 'main' }}
+          token: ${{ secrets.GH_REPO_READ_TOKEN || github.token }}
+          path: app
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & Push Immutable Image
+        id: build
+        env:
+          OWNER: ${{ github.repository_owner }}
+          SERVICE: ${{ steps.target.outputs.service }}
+        run: |
+          OWNER_LOWER=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')
+          IMAGE="ghcr.io/${OWNER_LOWER}/${SERVICE}:sha-${{ github.sha }}"
+          cp "infra/docker/${{ steps.target.outputs.dockerfile }}" app/Dockerfile
+          cp infra/docker/.dockerignore app/.dockerignore
+          docker build -t "$IMAGE" app/
+          docker push "$IMAGE"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Trivy Vulnerability Gate (CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ steps.build.outputs.image }}
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          severity: 'CRITICAL,HIGH'
+
+      - name: Rollout to k3s Cluster
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+          ENV: ${{ inputs.environment || github.event.client_payload.environment || 'staging' }}
+        run: |
+          mkdir -p ~/.kube
+          echo "$KUBECONFIG_B64" | base64 -d > ~/.kube/config
+          chmod 600 ~/.kube/config
+
+          kubectl apply -k "infra/k8s/overlays/${ENV}"
+
+          if [[ "${{ steps.target.outputs.service }}" == "merp-api" ]]; then
+            kubectl -n merp-platform delete job merp-db-migrate --ignore-not-found
+            sed "s|ghcr.io/merp-services-e-learning-portal/merp-api:latest|${{ steps.build.outputs.image }}|g" \
+              infra/k8s/base/migrate-job.yaml | kubectl apply -f -
+            kubectl -n merp-platform wait --for=condition=complete job/merp-db-migrate --timeout=180s
+          fi
+
+          kubectl -n merp-platform set image "deployment/${{ steps.target.outputs.service }}" \
+            "${{ steps.target.outputs.service }}=${{ steps.build.outputs.image }}"
+          kubectl -n merp-platform rollout status "deployment/${{ steps.target.outputs.service }}" --timeout=180s

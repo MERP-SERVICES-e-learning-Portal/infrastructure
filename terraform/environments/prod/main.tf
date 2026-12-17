@@ -4,34 +4,25 @@ terraform {
   backend "s3" {}
 
   required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 5.0"
-    }
-    random = {
-      source  = "hashicorp/random"
-      version = "~> 3.6"
+    cloudflare = {
+      source  = "cloudflare/cloudflare"
+      version = "~> 4.40"
     }
   }
 }
 
-provider "aws" {
-  region = var.aws_region
+provider "cloudflare" {}
+
+variable "cloudflare_account_id" {
+  type = string
 }
 
-variable "aws_region" {
-  type    = string
-  default = "us-east-1"
+variable "cloudflare_zone_id" {
+  type = string
 }
 
-variable "web_image_tag" {
-  type    = string
-  default = ""
-}
-
-variable "acm_certificate_arn" {
-  type    = string
-  default = null
+variable "origin_ips" {
+  type = list(string)
 }
 
 variable "alert_email" {
@@ -39,54 +30,34 @@ variable "alert_email" {
   default = null
 }
 
-module "platform" {
-  source = "../../stacks/merp-platform"
+module "r2" {
+  source = "../../modules/cloudflare-r2"
 
-  environment                = "prod"
-  aws_region                 = var.aws_region
-  vpc_cidr                   = "10.30.0.0/16"
-  az_count                   = 2
-  single_nat_gateway         = false
-  enable_waf                 = true
-  enable_deletion_protection = true
-  acm_certificate_arn        = var.acm_certificate_arn
-
-  fargate_base_count  = 2
-  fargate_weight      = 1
-  fargate_spot_weight = 0
-
-  rds_instance_class        = "db.t4g.medium"
-  rds_allocated_storage     = 50
-  rds_max_allocated_storage = 500
-  rds_multi_az              = true
-  rds_backup_retention_days = 30
-
-  redis_node_type    = "cache.t4g.small"
-  redis_num_clusters = 2
-
-  web_image_tag     = var.web_image_tag
-  web_cpu           = 1024
-  web_memory        = 2048
-  web_desired_count = 2
-  web_min_capacity  = 2
-  web_max_capacity  = 10
-
-  log_retention_days = 30
-  alert_email        = var.alert_email
+  account_id          = var.cloudflare_account_id
+  name_prefix         = "merp-prod"
+  create_state_bucket = true
 }
 
-output "cloudfront_url" {
-  value = module.platform.cloudfront_url
+module "edge" {
+  source = "../../modules/cloudflare-edge"
+
+  account_id   = var.cloudflare_account_id
+  zone_id      = var.cloudflare_zone_id
+  name_prefix  = "merp-prod"
+  web_hostname = "app.merp-services.com"
+  api_hostname = "api.merp-services.com"
+  origin_ips   = var.origin_ips
+  alert_email  = var.alert_email
 }
 
-output "ecr_repositories" {
-  value = module.platform.ecr_repositories
+output "r2_media_bucket" {
+  value = module.r2.media_bucket_name
 }
 
-output "ecs_cluster_name" {
-  value = module.platform.ecs_cluster_name
+output "r2_backups_bucket" {
+  value = module.r2.backups_bucket_name
 }
 
-output "merp_web_service_name" {
-  value = module.platform.merp_web_service_name
+output "r2_endpoint" {
+  value = module.r2.r2_s3_endpoint
 }

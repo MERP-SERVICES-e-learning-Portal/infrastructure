@@ -1,23 +1,20 @@
 # MERP Services Infrastructure
 
-AWS cloud infrastructure, containerization, and CI/CD pipelines for **MERP Services** (`merp-web` & `backend`).
+Hybrid, high-availability infrastructure for **MERP Services** (`merp-web`, `backend`, and `merp-worker`): **Cloudflare Edge (WAF, Load Balancer, R2 Object Storage)** + **Multi-Node k3s Kubernetes on Contabo**.
 
 ## Structure
 
-- `terraform/bootstrap/` — S3 remote state, DynamoDB locking, and GitHub OIDC IAM role
-- `terraform/modules/` — `networking`, `security`, `ecr`, `ecs-cluster`, `ecs-service`, `rds`, `redis`, `cdn-storage`, `observability`
-- `terraform/stacks/merp-platform/` — Shared platform composition stack
-- `terraform/environments/{dev,staging,prod}/` — Environment configurations
-- `docker/` — Production Dockerfiles (`merp-web.Dockerfile`, `merp-api.Dockerfile`)
-- `.github/workflows/` — Terraform CI/CD, ECS deploy pipelines, and PR previews
-- `scripts/` — `bootstrap.sh`, `setup-github.sh`, `smoke-test.sh`
+- `terraform/` — Cloudflare Edge (Strict TLS, WAF rate-limiting, cache rules, multi-origin Load Balancer) & Cloudflare R2 (`media`, `backups`)
+- `ansible/` — Contabo node OS/kernel hardening (`ufw`, `fail2ban`, `sysctl`) and multi-node k3s cluster provisioning
+- `k8s/` — Kubernetes manifests (`NetworkPolicy`, `Deployment`, `HPA`, `PodDisruptionBudget`, `Ingress`, `PrometheusRule`) with `staging`/`prod` Kustomize overlays
+- `docker/` — Production multi-stage Dockerfiles (`merp-web.Dockerfile`, `merp-api.Dockerfile`, `merp-worker.Dockerfile`)
+- `.github/workflows/` — Terraform CI & automated GHCR build, Trivy gate, and zero-downtime `kubectl rollout`
+- `scripts/` — `smoke-test.sh`
 
 ## Usage
 
 ```bash
-make bootstrap                 # One-time AWS state & OIDC setup
-./scripts/setup-github.sh      # Configure GitHub environments, secrets & vars
-make plan ENV=dev              # Plan infrastructure changes
-make apply ENV=dev             # Apply infrastructure changes
-make fmt && make validate      # Format & validate Terraform
+make cluster-provision            # Harden Contabo nodes & install k3s cluster
+make fmt && make validate         # Format & validate Cloudflare Terraform
+make k8s-render ENV=prod          # Preview production Kubernetes manifests
 ```
