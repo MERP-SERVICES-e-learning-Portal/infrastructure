@@ -84,6 +84,16 @@ resource "cloudflare_load_balancer" "api" {
   session_affinity = "none"
 }
 
+resource "cloudflare_load_balancer" "admin" {
+  zone_id          = var.zone_id
+  name             = var.admin_hostname
+  fallback_pool_id = cloudflare_load_balancer_pool.contabo.id
+  default_pool_ids = [cloudflare_load_balancer_pool.contabo.id]
+  proxied          = true
+  steering_policy  = "random"
+  session_affinity = "none"
+}
+
 # Rate limiting: protect auth endpoints & API from brute force / abuse
 resource "cloudflare_ruleset" "rate_limiting" {
   zone_id     = var.zone_id

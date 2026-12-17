@@ -9,7 +9,7 @@ spec:
   policyTypes:
     - Ingress
 ---
-# Allow Ingress Controller -> merp-web & merp-api
+# Allow Ingress Controller -> merp-web, core-api, admin-portal
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -20,7 +20,7 @@ spec:
     matchExpressions:
       - key: app
         operator: In
-        values: ["merp-web", "merp-api"]
+        values: ["merp-web", "core-api", "admin-portal"]
   policyTypes:
     - Ingress
   ingress:
@@ -29,7 +29,7 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: ingress-nginx
 ---
-# Allow merp-web -> merp-api internal calls
+# Allow merp-web -> core-api internal calls
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -38,7 +38,7 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app: merp-api
+      app: core-api
   policyTypes:
     - Ingress
   ingress:
@@ -48,7 +48,53 @@ spec:
               app: merp-web
       ports:
         - protocol: TCP
-          port: 4000
+          port: 3000
+---
+# Allow core-api & merp-worker -> ai-service (8000)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backend-to-ai
+  namespace: merp-platform
+spec:
+  podSelector:
+    matchLabels:
+      app: ai-service
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: ["core-api", "merp-worker"]
+      ports:
+        - protocol: TCP
+          port: 8000
+---
+# Allow core-api & merp-worker -> meilisearch (7700)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backend-to-meilisearch
+  namespace: merp-platform
+spec:
+  podSelector:
+    matchLabels:
+      app: meilisearch
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: ["core-api", "merp-worker"]
+      ports:
+        - protocol: TCP
+          port: 7700
 ---
 # Allow app workloads, migrations, and backups -> PostgreSQL & PgBouncer (5432) + CNPG operator (8000)
 apiVersion: networking.k8s.io/v1

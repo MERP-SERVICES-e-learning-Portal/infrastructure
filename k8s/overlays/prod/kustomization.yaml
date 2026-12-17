@@ -14,7 +14,7 @@ patches:
         value: 3
   - target:
       kind: Deployment
-      name: merp-api
+      name: core-api
     patch: |-
       - op: replace
         path: /spec/replicas

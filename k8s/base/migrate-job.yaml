@@ -14,8 +14,8 @@ spec:
         runAsUser: 1001
       containers:
         - name: migrate
-          image: ghcr.io/merp-services-e-learning-portal/merp-api:latest
-          command: ["npm", "run", "db:migrate"]
+          image: ghcr.io/merp-services-e-learning-portal/core-api:latest
+          command: ["npm", "run", "prisma:migrate"]
           envFrom:
             - configMapRef:
                 name: merp-config

@@ -11,8 +11,10 @@ spec:
 
   bootstrap:
     initdb:
-      database: merp
-      owner: merp_app
+      database: lms_core
+      owner: lms_admin
+      postInitSQL:
+        - CREATE EXTENSION IF NOT EXISTS vector;
 
   storage:
     size: 100Gi

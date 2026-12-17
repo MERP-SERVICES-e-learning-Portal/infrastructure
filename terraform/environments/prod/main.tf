@@ -44,8 +44,9 @@ module "edge" {
   account_id   = var.cloudflare_account_id
   zone_id      = var.cloudflare_zone_id
   name_prefix  = "merp-prod"
-  web_hostname = "app.merp-services.com"
-  api_hostname = "api.merp-services.com"
+  web_hostname   = "app.merp-services.com"
+  api_hostname   = "api.merp-services.com"
+  admin_hostname = "admin.merp-services.com"
   origin_ips   = var.origin_ips
   alert_email  = var.alert_email
 }

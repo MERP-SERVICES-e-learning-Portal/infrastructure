@@ -23,6 +23,11 @@ variable "api_hostname" {
   type        = string
 }
 
+variable "admin_hostname" {
+  description = "FQDN for MERP Admin Portal (e.g. admin.merp-services.com)"
+  type        = string
+}
+
 variable "origin_ips" {
   description = "List of public IPv4 addresses of Contabo k3s ingress nodes"
   type        = list(string)

@@ -16,17 +16,19 @@ spec:
       labels:
         app: merp-worker
     spec:
+      terminationGracePeriodSeconds: 30
       securityContext:
         runAsNonRoot: true
         runAsUser: 1001
         fsGroup: 1001
       containers:
         - name: merp-worker
-          image: ghcr.io/merp-services-e-learning-portal/merp-worker:latest
+          image: ghcr.io/merp-services-e-learning-portal/core-api:latest
           imagePullPolicy: Always
+          command: ["node", "dist/worker.js"]
           env:
-            - name: NODE_ENV
-              value: production
+            - name: APP_ROLE
+              value: worker
           envFrom:
             - configMapRef:
                 name: merp-config

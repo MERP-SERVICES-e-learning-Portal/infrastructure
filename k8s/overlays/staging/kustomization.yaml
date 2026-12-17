@@ -16,17 +16,23 @@ patches:
         path: /spec/tls/0/hosts/1
         value: staging-api.merp-services.com
       - op: replace
+        path: /spec/tls/0/hosts/2
+        value: staging-admin.merp-services.com
+      - op: replace
         path: /spec/rules/0/host
         value: staging.merp-services.com
       - op: replace
         path: /spec/rules/1/host
         value: staging-api.merp-services.com
+      - op: replace
+        path: /spec/rules/2/host
+        value: staging-admin.merp-services.com
   - target:
       kind: ConfigMap
       name: merp-config
     patch: |-
       - op: replace
-        path: /data/MEDIA_BUCKET_NAME
+        path: /data/S3_BUCKET
         value: merp-staging-media
       - op: replace
         path: /data/BACKUPS_BUCKET_NAME

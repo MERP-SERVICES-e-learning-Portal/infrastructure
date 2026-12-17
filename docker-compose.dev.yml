@@ -1,17 +1,17 @@
-# Local developer backing services (PostgreSQL 16, Redis 7, MinIO S3/R2 emulator, Mailpit)
+# Local developer backing services aligned with backend/docker-compose.yml
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     ports:
       - "5432:5432"
     environment:
-      POSTGRES_DB: merp
-      POSTGRES_USER: merp_app
-      POSTGRES_PASSWORD: merp_dev_password
+      POSTGRES_DB: lms_core
+      POSTGRES_USER: lms_admin
+      POSTGRES_PASSWORD: change_me_strong_password
     volumes:
       - pg_dev_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U merp_app -d merp"]
+      test: ["CMD-SHELL", "pg_isready -U lms_admin -d lms_core"]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -20,9 +20,19 @@ services:
     image: redis:7-alpine
     ports:
       - "6379:6379"
-    command: redis-server --appendonly yes
+    command: redis-server --appendonly yes --requirepass change_me_redis_password
     volumes:
       - redis_dev_data:/data
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.11
+    ports:
+      - "7700:7700"
+    environment:
+      MEILI_MASTER_KEY: change_me_meili_master_key
+      MEILI_ENV: development
+    volumes:
+      - meili_dev_data:/meili_data
 
   minio:
     image: minio/minio:latest
@@ -30,8 +40,8 @@ services:
       - "9000:9000"
       - "9001:9001"
     environment:
-      MINIO_ROOT_USER: merp_minio
-      MINIO_ROOT_PASSWORD: merp_minio_password
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin_secret
     command: server /data --console-address ":9001"
     volumes:
       - minio_dev_data:/data
@@ -45,4 +55,5 @@ services:
 volumes:
   pg_dev_data:
   redis_dev_data:
+  meili_dev_data:
   minio_dev_data:

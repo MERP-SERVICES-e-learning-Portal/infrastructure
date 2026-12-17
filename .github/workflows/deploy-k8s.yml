@@ -12,13 +12,13 @@ on:
         description: 'Service to build and deploy'
         required: true
         type: choice
-        options: [merp-web, merp-api, merp-worker]
+        options: [core-api, merp-worker, ai-service, admin-portal, merp-web]
       git_ref:
         description: 'Git ref/branch/tag to deploy'
         required: false
         default: 'main'
   repository_dispatch:
-    types: [deploy-k8s-web, deploy-k8s-api, deploy-k8s-worker]
+    types: [deploy-k8s-api, deploy-k8s-worker, deploy-k8s-ai, deploy-k8s-admin, deploy-k8s-web]
 
 permissions:
   contents: read
@@ -30,23 +30,36 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ vars.K8S_ENVIRONMENT || inputs.environment || 'staging' }}
     steps:
-      - name: Resolve target service & repo
+      - name: Resolve target service, repo & build context
         id: target
         run: |
           ACTION="${{ github.event.action }}"
           INPUT_SVC="${{ inputs.service }}"
-          if [[ "$ACTION" == "deploy-k8s-api" || "$INPUT_SVC" == "merp-api" ]]; then
-            echo "service=merp-api" >> "$GITHUB_OUTPUT"
+          if [[ "$ACTION" == "deploy-k8s-api" || "$INPUT_SVC" == "core-api" ]]; then
+            echo "service=core-api" >> "$GITHUB_OUTPUT"
             echo "repo=MERP-SERVICES-e-learning-Portal/backend" >> "$GITHUB_OUTPUT"
-            echo "dockerfile=merp-api.Dockerfile" >> "$GITHUB_OUTPUT"
+            echo "context=app/services/core-api" >> "$GITHUB_OUTPUT"
+            echo "target=production" >> "$GITHUB_OUTPUT"
           elif [[ "$ACTION" == "deploy-k8s-worker" || "$INPUT_SVC" == "merp-worker" ]]; then
             echo "service=merp-worker" >> "$GITHUB_OUTPUT"
             echo "repo=MERP-SERVICES-e-learning-Portal/backend" >> "$GITHUB_OUTPUT"
-            echo "dockerfile=merp-worker.Dockerfile" >> "$GITHUB_OUTPUT"
+            echo "context=app/services/core-api" >> "$GITHUB_OUTPUT"
+            echo "target=production" >> "$GITHUB_OUTPUT"
+          elif [[ "$ACTION" == "deploy-k8s-ai" || "$INPUT_SVC" == "ai-service" ]]; then
+            echo "service=ai-service" >> "$GITHUB_OUTPUT"
+            echo "repo=MERP-SERVICES-e-learning-Portal/backend" >> "$GITHUB_OUTPUT"
+            echo "context=app/services/ai-service" >> "$GITHUB_OUTPUT"
+            echo "target=production" >> "$GITHUB_OUTPUT"
+          elif [[ "$ACTION" == "deploy-k8s-admin" || "$INPUT_SVC" == "admin-portal" ]]; then
+            echo "service=admin-portal" >> "$GITHUB_OUTPUT"
+            echo "repo=MERP-SERVICES-e-learning-Portal/adminPortal" >> "$GITHUB_OUTPUT"
+            echo "context=app" >> "$GITHUB_OUTPUT"
+            echo "target=" >> "$GITHUB_OUTPUT"
           else
             echo "service=merp-web" >> "$GITHUB_OUTPUT"
-            echo "repo=MERP-SERVICES-e-learning-Portal/merp-web" >> "$GITHUB_OUTPUT"
-            echo "dockerfile=merp-web.Dockerfile" >> "$GITHUB_OUTPUT"
+            echo "repo=MERP-SERVICES-e-learning-Portal/lms" >> "$GITHUB_OUTPUT"
+            echo "context=app" >> "$GITHUB_OUTPUT"
+            echo "target=" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Checkout infrastructure
@@ -74,12 +87,20 @@ jobs:
         env:
           OWNER: ${{ github.repository_owner }}
           SERVICE: ${{ steps.target.outputs.service }}
+          CTX: ${{ steps.target.outputs.context }}
+          TARGET: ${{ steps.target.outputs.target }}
         run: |
           OWNER_LOWER=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')
           IMAGE="ghcr.io/${OWNER_LOWER}/${SERVICE}:sha-${{ github.sha }}"
-          cp "infra/docker/${{ steps.target.outputs.dockerfile }}" app/Dockerfile
-          cp infra/docker/.dockerignore app/.dockerignore
-          docker build -t "$IMAGE" app/
+          if [[ ! -f "${CTX}/Dockerfile" ]]; then
+            cp infra/docker/merp-web.Dockerfile "${CTX}/Dockerfile"
+            cp infra/docker/.dockerignore "${CTX}/.dockerignore"
+          fi
+          TARGET_FLAG=""
+          if [[ -n "$TARGET" ]]; then
+            TARGET_FLAG="--target ${TARGET}"
+          fi
+          docker build ${TARGET_FLAG} -t "$IMAGE" "${CTX}"
           docker push "$IMAGE"
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
 
@@ -101,9 +122,8 @@ jobs:
           echo "$KUBECONFIG_B64" | base64 -d > ~/.kube/config
           chmod 600 ~/.kube/config
 
-          # Preserve currently running image tags for services not being deployed in this run
           pushd "infra/k8s/overlays/${ENV}" >/dev/null
-          for svc in merp-web merp-api merp-worker; do
+          for svc in core-api merp-worker ai-service admin-portal merp-web; do
             if [[ "$svc" == "${{ steps.target.outputs.service }}" ]]; then
               kustomize edit set image "ghcr.io/merp-services-e-learning-portal/${svc}=${{ steps.build.outputs.image }}"
             else
@@ -115,9 +135,9 @@ jobs:
           done
           popd >/dev/null
 
-          if [[ "${{ steps.target.outputs.service }}" == "merp-api" ]]; then
+          if [[ "${{ steps.target.outputs.service }}" == "core-api" ]]; then
             kubectl -n merp-platform delete job merp-db-migrate --ignore-not-found
-            sed "s|ghcr.io/merp-services-e-learning-portal/merp-api:latest|${{ steps.build.outputs.image }}|g" \
+            sed "s|ghcr.io/merp-services-e-learning-portal/core-api:latest|${{ steps.build.outputs.image }}|g" \
               infra/k8s/base/migrate-job.yaml | kubectl apply -f -
             kubectl -n merp-platform wait --for=condition=complete job/merp-db-migrate --timeout=180s
           fi

@@ -8,8 +8,11 @@ resources:
   - config.yaml
   - resource-quota.yaml
   - network-policies.yaml
+  - meilisearch.yaml
   - merp-web.yaml
   - merp-api.yaml
   - merp-worker.yaml
+  - ai-service.yaml
+  - admin-portal.yaml
   - backup-cronjob.yaml
   - ingress.yaml

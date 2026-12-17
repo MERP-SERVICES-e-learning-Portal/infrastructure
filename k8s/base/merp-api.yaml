@@ -1,10 +1,10 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: merp-api
+  name: core-api
   namespace: merp-platform
   labels:
-    app: merp-api
+    app: core-api
 spec:
   replicas: 2
   revisionHistoryLimit: 5
@@ -15,11 +15,11 @@ spec:
       maxUnavailable: 0
   selector:
     matchLabels:
-      app: merp-api
+      app: core-api
   template:
     metadata:
       labels:
-        app: merp-api
+        app: core-api
     spec:
       terminationGracePeriodSeconds: 30
       securityContext:
@@ -32,19 +32,19 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels:
-              app: merp-api
+              app: core-api
       containers:
-        - name: merp-api
-          image: ghcr.io/merp-services-e-learning-portal/merp-api:latest
+        - name: core-api
+          image: ghcr.io/merp-services-e-learning-portal/core-api:latest
           imagePullPolicy: Always
           ports:
-            - containerPort: 4000
+            - containerPort: 3000
               name: http
           env:
-            - name: NODE_ENV
-              value: production
             - name: PORT
-              value: "4000"
+              value: "3000"
+            - name: APP_ROLE
+              value: api
           envFrom:
             - configMapRef:
                 name: merp-config
@@ -59,20 +59,20 @@ spec:
               memory: 2Gi
           startupProbe:
             httpGet:
-              path: /api/v1/health
-              port: 4000
+              path: /api/v1/health/live
+              port: 3000
             failureThreshold: 12
             periodSeconds: 5
           readinessProbe:
             httpGet:
-              path: /api/v1/health
-              port: 4000
+              path: /api/v1/health/live
+              port: 3000
             initialDelaySeconds: 5
             periodSeconds: 10
           livenessProbe:
             httpGet:
-              path: /api/v1/health
-              port: 4000
+              path: /api/v1/health/live
+              port: 3000
             initialDelaySeconds: 15
             periodSeconds: 20
           securityContext:
@@ -87,26 +87,26 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: merp-api
+  name: core-api
   namespace: merp-platform
 spec:
   selector:
-    app: merp-api
+    app: core-api
   ports:
-    - port: 4000
-      targetPort: 4000
+    - port: 3000
+      targetPort: 3000
       protocol: TCP
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: merp-api-hpa
+  name: core-api-hpa
   namespace: merp-platform
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: merp-api
+    name: core-api
   minReplicas: 2
   maxReplicas: 30
   metrics:
@@ -126,10 +126,10 @@ spec:
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: merp-api-pdb
+  name: core-api-pdb
   namespace: merp-platform
 spec:
   minAvailable: 1
   selector:
     matchLabels:
-      app: merp-api
+      app: core-api
