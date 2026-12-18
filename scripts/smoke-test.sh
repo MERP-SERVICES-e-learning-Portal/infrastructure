@@ -2,7 +2,7 @@
 set -euo pipefail
 
 TARGET_URL="${1:?Usage: $0 <https://app.merp-services.com>}"
-HEALTH_URL="${TARGET_URL%/}/api/health"
+HEALTH_URL="${TARGET_URL%/}/healthz"
 
 echo "Running smoke test against ${HEALTH_URL}..."
 HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "${HEALTH_URL}")

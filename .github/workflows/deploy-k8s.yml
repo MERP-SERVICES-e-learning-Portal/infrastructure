@@ -57,7 +57,7 @@ jobs:
             echo "target=" >> "$GITHUB_OUTPUT"
           else
             echo "service=merp-web" >> "$GITHUB_OUTPUT"
-            echo "repo=MERP-SERVICES-e-learning-Portal/lms" >> "$GITHUB_OUTPUT"
+            echo "repo=MERP-SERVICES-e-learning-Portal/frontend" >> "$GITHUB_OUTPUT"
             echo "context=app" >> "$GITHUB_OUTPUT"
             echo "target=" >> "$GITHUB_OUTPUT"
           fi
@@ -92,10 +92,6 @@ jobs:
         run: |
           OWNER_LOWER=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')
           IMAGE="ghcr.io/${OWNER_LOWER}/${SERVICE}:sha-${{ github.sha }}"
-          if [[ ! -f "${CTX}/Dockerfile" ]]; then
-            cp infra/docker/merp-web.Dockerfile "${CTX}/Dockerfile"
-            cp infra/docker/.dockerignore "${CTX}/.dockerignore"
-          fi
           TARGET_FLAG=""
           if [[ -n "$TARGET" ]]; then
             TARGET_FLAG="--target ${TARGET}"

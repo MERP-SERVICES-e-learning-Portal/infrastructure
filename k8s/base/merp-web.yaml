@@ -21,11 +21,11 @@ spec:
       labels:
         app: merp-web
     spec:
-      terminationGracePeriodSeconds: 30
+      terminationGracePeriodSeconds: 20
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1001
-        fsGroup: 1001
+        runAsUser: 101
+        fsGroup: 101
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -38,44 +38,32 @@ spec:
           image: ghcr.io/merp-services-e-learning-portal/merp-web:latest
           imagePullPolicy: Always
           ports:
-            - containerPort: 3000
+            - containerPort: 8080
               name: http
-          env:
-            - name: NODE_ENV
-              value: production
-            - name: PORT
-              value: "3000"
-            - name: INTERNAL_API_URL
-              value: http://core-api.merp-platform.svc.cluster.local:3000
-          envFrom:
-            - configMapRef:
-                name: merp-config
-            - secretRef:
-                name: merp-secrets
           resources:
             requests:
-              cpu: 250m
-              memory: 512Mi
+              cpu: 100m
+              memory: 128Mi
             limits:
-              cpu: 1000m
-              memory: 1Gi
+              cpu: 500m
+              memory: 256Mi
           startupProbe:
             httpGet:
-              path: /api/health
-              port: 3000
-            failureThreshold: 12
+              path: /healthz
+              port: 8080
+            failureThreshold: 6
             periodSeconds: 5
           readinessProbe:
             httpGet:
-              path: /api/health
-              port: 3000
-            initialDelaySeconds: 5
+              path: /readyz
+              port: 8080
+            initialDelaySeconds: 3
             periodSeconds: 10
           livenessProbe:
             httpGet:
-              path: /api/health
-              port: 3000
-            initialDelaySeconds: 15
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 10
             periodSeconds: 20
           securityContext:
             allowPrivilegeEscalation: false
@@ -95,8 +83,8 @@ spec:
   selector:
     app: merp-web
   ports:
-    - port: 3000
-      targetPort: 3000
+    - port: 8080
+      targetPort: 8080
       protocol: TCP
 ---
 apiVersion: autoscaling/v2

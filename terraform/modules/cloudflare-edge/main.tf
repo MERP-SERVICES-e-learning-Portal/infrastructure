@@ -30,7 +30,7 @@ resource "cloudflare_load_balancer_monitor" "ingress" {
   type           = "https"
   expected_codes = "200"
   method         = "GET"
-  path           = "/api/health"
+  path           = "/healthz"
   interval       = 30
   timeout        = 5
   retries        = 2

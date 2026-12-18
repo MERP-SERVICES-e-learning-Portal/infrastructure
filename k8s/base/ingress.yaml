@@ -21,13 +21,20 @@ spec:
     - host: app.merp-services.com
       http:
         paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: core-api
+                port:
+                  number: 3000
           - path: /
             pathType: Prefix
             backend:
               service:
                 name: merp-web
                 port:
-                  number: 3000
+                  number: 8080
     - host: api.merp-services.com
       http:
         paths:
@@ -41,6 +48,13 @@ spec:
     - host: admin.merp-services.com
       http:
         paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: core-api
+                port:
+                  number: 3000
           - path: /
             pathType: Prefix
             backend:
