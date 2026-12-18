@@ -36,13 +36,20 @@ jobs:
         with:
           terraform_version: ${{ env.TF_VERSION }}
 
+      - name: Validate R2 Backend Configuration
+        run: |
+          if [[ -z "${{ vars.TF_R2_STATE_BUCKET }}" || -z "${{ vars.TF_R2_ENDPOINT }}" ]]; then
+            echo "::error::Missing GitHub repository variables TF_R2_STATE_BUCKET and/or TF_R2_ENDPOINT."
+            exit 1
+          fi
+
       - name: Terraform Init & Apply (R2 Backend)
         run: |
           terraform -chdir="terraform/environments/${TARGET_ENV}" init \
             -backend-config="bucket=${{ vars.TF_R2_STATE_BUCKET }}" \
             -backend-config="key=${TARGET_ENV}/terraform.tfstate" \
             -backend-config="region=auto" \
-            -backend-config="endpoint=${{ vars.TF_R2_ENDPOINT }}" \
+            -backend-config="endpoints={s3=\"${{ vars.TF_R2_ENDPOINT }}\"}" \
             -backend-config="skip_credentials_validation=true" \
             -backend-config="skip_metadata_api_check=true" \
             -backend-config="skip_region_validation=true" \
